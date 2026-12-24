@@ -46,13 +46,14 @@ static int16_t le16(const uint8_t *p) { return (int16_t)(p[0] | p[1] << 8); }
 
 int pad_parse(const uint8_t *p, size_t n, struct pad *out, int *repeats) {
     if (n < 21 || memcmp(p, "XPAD", 4)) return -1;
-    int player = n >= 22 ? p[21] : 0;
+    int player = n >= 22 ? p[21] & 0x7f : 0;
     if (player >= MAX_PADS) return -1;
     out->buttons = (uint32_t)p[4] | (uint32_t)p[5] << 8 | (uint32_t)p[6] << 16 | (uint32_t)p[7] << 24;
     out->lx = le16(p + 8); out->ly = le16(p + 10);
     out->rx = le16(p + 12); out->ry = le16(p + 14);
     out->l2 = le16(p + 16); out->r2 = le16(p + 18);
     out->hat = p[20] & 15;
+    out->right_ok = n >= 22 && p[21] >> 7;
     *repeats = n >= 22;
     return player;
 }
@@ -192,8 +193,9 @@ static void poll_menu(int64_t now) {
         if (r >> RETRO_DEVICE_ID_JOYPAD_DOWN & 1) bits |= 1u << NAV_DOWN;
         if (r >> RETRO_DEVICE_ID_JOYPAD_LEFT & 1) bits |= 1u << NAV_LEFT;
         if (r >> RETRO_DEVICE_ID_JOYPAD_RIGHT & 1) bits |= 1u << NAV_RIGHT;
-        if (b & (1u << XP_A | 1u << XP_START)) bits |= 1u << NAV_OK;
-        if (b & 1u << XP_B) bits |= 1u << NAV_BACK;
+        int ok = in.pad[k].right_ok ? XP_B : XP_A, back = XP_A + XP_B - ok;
+        if (b & (1u << ok | 1u << XP_START)) bits |= 1u << NAV_OK;
+        if (b & 1u << back) bits |= 1u << NAV_BACK;
         if (b & 1u << XP_GUIDE || (b >> XP_SELECT & 1 && b >> XP_START & 1)) combo = 1;
     }
     if (combo && !in.combo) push(NAV_MENU);

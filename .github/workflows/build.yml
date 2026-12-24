@@ -25,7 +25,13 @@ jobs:
         run: tests/run.sh
       - name: Program
         run: ./build.sh
+      - uses: actions/cache@v4
+        id: cores
+        with:
+          path: dist/cores
+          key: cores-${{ hashFiles('cores/*', 'tools/*') }}
       - name: Cores
+        if: steps.cores.outputs.cache-hit != 'true'
         run: cores/build.sh
       - name: Core build logs
         if: failure()

@@ -53,6 +53,8 @@ int main(void) {
     assert(pad_parse(pkt, 22, &p, &rep) == 1 && rep);
     uint16_t want = 1 << RETRO_DEVICE_ID_JOYPAD_B | 1 << RETRO_DEVICE_ID_JOYPAD_START | 1 << RETRO_DEVICE_ID_JOYPAD_UP | 1 << RETRO_DEVICE_ID_JOYPAD_RIGHT;
     assert(pad_retro(&p, 1) == want);
+    pkt[21] = 0x81;
+    assert(!p.right_ok && pad_parse(pkt, 22, &p, &rep) == 1 && p.right_ok);
     pkt[21] = 2;
     assert(pad_parse(pkt, 22, &p, &rep) == -1);
     p = (struct pad){.lx = -30000};

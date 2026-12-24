@@ -8,9 +8,10 @@
 /* Buttons of an XPAD packet, as XREAL Stream numbers them. */
 enum { XP_A, XP_B, XP_X, XP_Y, XP_L1, XP_R1, XP_SELECT, XP_START, XP_L3, XP_R3, XP_L2, XP_R2, XP_GUIDE = 16 };
 
-struct pad { uint32_t buttons; int16_t lx, ly, rx, ry, l2, r2; uint8_t hat; };   /* hat: 1 up 2 right 4 down 8 left */
+struct pad { uint32_t buttons; int16_t lx, ly, rx, ry, l2, r2; uint8_t hat, right_ok; };   /* hat: 1 up 2 right 4 down 8 left */
 
-/* "XPAD", u32 buttons, 6 x i16 axes, u8 hat [, u8 player]. Little endian. Returns the player or -1.
+/* "XPAD", u32 buttons, 6 x i16 axes, u8 hat [, u8 player]. Little endian. Bit 7 of the player byte sets
+ * right_ok: a Dendy-like pad on the phone's screen, whose right button (B here) confirms in menus. Returns the player or -1.
  * *repeats: the sender repeats its state while a button is held (packets with a player byte). */
 int pad_parse(const uint8_t *p, size_t n, struct pad *out, int *repeats);
 /* Bits by RETRO_DEVICE_ID_JOYPAD_*; the left stick doubles as the D-pad. */
