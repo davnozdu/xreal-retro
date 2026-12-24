@@ -1,0 +1,13 @@
+# id	repo	commit	dir	makefile	make args	output
+fceumm	libretro/libretro-fceumm	45fcf35874857a9e7f9e9095cbdd36f40a76009c	.	Makefile.libretro	-	fceumm_libretro
+picodrive	libretro/picodrive	dbdec263599e9aed2a845899ee7e2c32ee74ef0c	.	Makefile.libretro	ARCH=aarch64	picodrive_libretro
+gambatte	libretro/gambatte-libretro	c0d68b5558324305da54bd5d1a31af66c4b0bf5a	.	Makefile.libretro	-	gambatte_libretro
+gpsp	libretro/gpsp	6d362f608b1ea758062c8a0720f921946229ecf6	.	Makefile	CPU_ARCH=arm64 HAVE_DYNAREC=1 MMAP_JIT_CACHE=1	gpsp_libretro
+snes9x2005	libretro/snes9x2005	a79dfe9047e7fec58808aefe48ad2bf499c7af11	.	Makefile	-	snes9x2005_libretro
+pce_fast	libretro/beetle-pce-fast-libretro	2e08e70fdb558ad865b738d48ffab5b03c4716e7	.	Makefile	-	mednafen_pce_fast_libretro
+ngp	libretro/beetle-ngp-libretro	a50d5ac288a81f2104ddf43195a4efdd15c72227	.	Makefile	-	mednafen_ngp_libretro
+wswan	libretro/beetle-wswan-libretro	4b01295838ea89e3f1355bbe4cb5cf98aa6108cd	.	Makefile	-	mednafen_wswan_libretro
+stella2014	libretro/stella2014-libretro	7d1361e407e63f29e52892655069e5fb4096e691	.	Makefile	-	stella2014_libretro
+prosystem	libretro/prosystem-libretro	8a88014287c7a01cd568067e5a557d0a2b2a051f	.	Makefile	-	prosystem_libretro
+handy	libretro/libretro-handy	bc55d462f0b2d6b073ea93dc552ebd73cec60fd1	.	Makefile	-	handy_libretro
+pcsx_rearmed	libretro/pcsx_rearmed	e18c57469424764a191275868fa292da5899cb42	.	Makefile.libretro	ARCH=aarch64 DYNAREC=ari64 BUILTIN_GPU=neon HAVE_PHYSICAL_CDROM=0 HAVE_CDROM=0	pcsx_rearmed_libretro

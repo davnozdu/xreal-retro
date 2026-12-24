@@ -1,0 +1,19 @@
+#!/usr/bin/env python3
+"""zig cc / c++ for the glasses (Cortex-A53, glibc 2.25), as CC/CXX of the cores' makefiles.
+
+Called as `zcc` or `zc++` (symlink). Drops the few flags zig rejects or that name another CPU.
+"""
+import os
+import sys
+
+DROP = {"-Wl,--fix-cortex-a53-843419", "-lrt", "-static-libgcc", "-static-libstdc++", "-s"}
+args = [a for a in sys.argv[1:]
+        if a not in DROP and not a.startswith(("-march=", "-mtune=", "-mcpu="))]
+mode = "c++" if os.path.basename(sys.argv[0]).endswith("++") else "cc"
+args = ["-Wl,-z,defs" if a in ("-Wl,-no-undefined", "-Wl,--no-undefined") else a for a in args]
+asm = "-E" in args or any(a.endswith((".S", ".s")) for a in args)
+base = ["zig", mode, "-target", "aarch64-linux-gnu" if asm else "aarch64-linux-gnu.2.25", "-mcpu=cortex_a53",
+        "-fno-sanitize=undefined", "-fno-stack-protector", "-g0"]
+if "-shared" in args:
+    base += ["-Wl,-s", "-Wl,--gc-sections"]
+os.execvp("zig", base + args + ["-Wno-error=date-time"])

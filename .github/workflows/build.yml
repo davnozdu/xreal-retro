@@ -1,0 +1,60 @@
+name: build
+
+# Every push: cores, program, tests with the very binaries that go to the glasses (ARM64 runner).
+# Tag v*: also a release with xreal-retro.tar.gz for github.com/davnozdu/xreal-installer.
+on:
+  push:
+    branches: ['main']
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v4
+      - name: zig
+        run: |
+          curl -fsSL https://ziglang.org/download/0.17.1/zig-aarch64-linux-0.17.1.tar.xz | tar -xJ -C /tmp
+          echo "/tmp/zig-aarch64-linux-0.17.1" >> "$GITHUB_PATH"
+      - name: Unit tests
+        run: tests/run.sh
+      - name: Program
+        run: ./build.sh
+      - name: Cores
+        run: cores/build.sh
+      - name: Core build logs
+        if: failure()
+        run: tail -n 25 build/log/*.log
+      - name: Games of four consoles, headless
+        run: |
+          tests/get-roms.sh build/roms
+          for g in 240pee.nes gb240p.gb 240pee_mb.gba miniplanets.bin; do
+            dist/xreal-retro --headless --cores dist/cores --data build --frames 1200 --dump "build/$g.ppm" "build/roms/$g"
+          done
+      - name: A whole session with a fake phone and panel
+        run: |
+          cc -shared -fPIC -O2 tests/fake_panel.c -o build/fake_panel.so
+          python3 tests/session.py dist/xreal-retro build/fake_panel.so dist/cores build/roms/240pee.nes
+      - name: Package
+        run: |
+          case "$GITHUB_REF" in refs/tags/*) v=$GITHUB_REF_NAME ;; *) v=dev-$(git rev-parse --short HEAD) ;; esac
+          sh xpkg/make.sh "$v" "$PWD/dist/xreal-retro.tar.gz"
+          cd dist && sha256sum xreal-retro.tar.gz > SHA256SUMS.txt && cat SHA256SUMS.txt && ls -l
+      - uses: actions/upload-artifact@v4
+        with:
+          name: xreal-retro
+          path: |
+            dist/xreal-retro.tar.gz
+            dist/SHA256SUMS.txt
+      - uses: softprops/action-gh-release@v2
+        if: startsWith(github.ref, 'refs/tags/v')
+        with:
+          fail_on_unmatched_files: true
+          files: |
+            dist/xreal-retro.tar.gz
+            dist/SHA256SUMS.txt
