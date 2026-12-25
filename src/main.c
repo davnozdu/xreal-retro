@@ -83,7 +83,9 @@ static void conf_save(void) {
     for (int i = 0; i < nviews; i++)
         n += snprintf(t + n, sizeof(t) - (size_t)n, "view_%s=%d %d %d\n", views[i].core, views[i].view.size, views[i].view.shape, views[i].view.soft);
     snprintf(p, sizeof(p), "%s/retro.conf", dir_data);
-    file_write(p, t, (size_t)n);
+    static char written[sizeof(t)];             /* a write waits for the disk: only when needed */
+    if (!strcmp(written, t)) return;
+    if (!file_write(p, t, (size_t)n)) memcpy(written, t, (size_t)n + 1);
 }
 
 /* ---- screens ---- */
@@ -343,7 +345,7 @@ static void play(int frames) {
         if (n == NAV_VOL_UP || n == NAV_VOL_DOWN) volume(n == NAV_VOL_UP ? 5 : -5);
         if (menu || !input_worn()) {
             audio_pause();
-            keep_progress();
+            save_now();
             cpu_game(0);
             while (!menu && !input_worn() && !quit) nap(200);
             if (menu && pause_menu()) break;

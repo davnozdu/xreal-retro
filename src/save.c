@@ -41,6 +41,11 @@ static void finish(void) {
     s.bad = 0;
 }
 
+static void start(void) {
+    s.running = pthread_create(&s.thread, NULL, write_both, NULL) == 0;
+    if (!s.running) { write_both(NULL); finish(); }
+}
+
 void save_open(const char *sram, const char *place) {
     snprintf(s.sram, sizeof(s.sram), "%s", sram);
     snprintf(s.place, sizeof(s.place), "%s", place);
@@ -59,14 +64,17 @@ void save_tick(void) {
     s.next = now + s.gap;
     if (!changed) return;
     core_state_copy(&s.state, &s.state_size);
-    s.running = pthread_create(&s.thread, NULL, write_both, NULL) == 0;
-    if (!s.running) { write_both(NULL); finish(); }
+    start();
 }
 
-void save_all(void) {
+void save_now(void) {
     finish();
     core_sram_copy(&s.mem, &s.mem_size);
     core_state_copy(&s.state, &s.state_size);
-    write_both(NULL);
+    start();
+}
+
+void save_all(void) {
+    save_now();
     finish();
 }

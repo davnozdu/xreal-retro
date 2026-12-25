@@ -20,4 +20,7 @@ int xreal_comp_render_i420(int (*render)(void *, uint8_t *), void *ctx) {
     for (int i = 0; i < BYTES; i++) map[i] = b[i];
     return 0;
 }
+#ifdef __linux__
+int fsync(int fd) { (void)fd; usleep(400000); return 0; }
+#endif
 int NRDisplayConfigService(const void *cfg) { (void)cfg; return 0; }
