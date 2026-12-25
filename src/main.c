@@ -488,9 +488,9 @@ static void browse(void) {
             if (redraw) {
                 const char *hint = seen ? "OK - играть   в игре: Select+Start или кнопка очков - меню"
                                         : "Геймпад: на телефоне XREAL Stream - Геймпад для игр";
-                if (count) draw_rows(root ? "Ретро-игры" : strrchr(dir, '/') + 1, hint, list_row, count, at);
+                if (count) draw_rows(root ? "Retro Games" : strrchr(dir, '/') + 1, hint, list_row, count, at);
                 else {
-                    header(root ? "Ретро-игры" : strrchr(dir, '/') + 1, hint);
+                    header(root ? "Retro Games" : strrchr(dir, '/') + 1, hint);
                     ui_text(24, 60, "Здесь пока нет игр.", TEXT, 70);
                     ui_text(24, 84, "Положите файлы игр в папку roms на очках:", TEXT, 70);
                     ui_text(24, 108, dir_roms, HEAD, 70);
@@ -553,7 +553,7 @@ int main(int argc, char **argv) {
         /* half of the frames without, half with the buttons held is up to the caller */
         int64_t t = now_us();
         rc = file && run_game(file, frames ? frames : 600) == 0 ? 0 : 1;
-        if (!file) { nlist = rom_dir(dir_roms, &list); draw_rows("Ретро-игры", "", list_row, nlist, 0); rc = 0; }
+        if (!file) { nlist = rom_dir(dir_roms, &list); draw_rows("Retro Games", "", list_row, nlist, 0); rc = 0; }
         video_wait();
         if (file && !rc)
             printf("%s: %d frames, %.2f ms each, drawing %.2f ms\n", game.console->core, game.frames,
