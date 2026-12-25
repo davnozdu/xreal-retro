@@ -93,6 +93,7 @@ def start():
 def check(what, ok):
     print(("ok   " if ok else "FAIL ") + what)
     if not ok:
+        shot("failed")
         p.kill()
         sys.exit(1)
 

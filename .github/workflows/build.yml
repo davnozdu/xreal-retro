@@ -46,8 +46,14 @@ jobs:
           done
       - name: A whole session with a fake phone and panel
         run: |
+          mkdir -p build/shots
           cc -shared -fPIC -O2 tests/fake_panel.c -o build/fake_panel.so
-          python3 tests/session.py dist/xreal-retro build/fake_panel.so dist/cores build/roms/240pee.nes
+          python3 tests/session.py dist/xreal-retro build/fake_panel.so dist/cores build/roms/240pee.nes build/shots
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: session-pictures
+          path: build/shots
       - name: Package
         run: |
           case "$GITHUB_REF" in refs/tags/*) v=$GITHUB_REF_NAME ;; *) v=dev-$(git rev-parse --short HEAD) ;; esac
