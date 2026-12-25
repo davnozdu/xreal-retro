@@ -60,6 +60,8 @@ void audio_open(const char *sock_path, double rate) {
     memset(&a.r, 0, sizeof(a.r));
 }
 
+void audio_rate(double rate) { a.step = rate / 48000.0; }
+
 void audio_volume(int percent) { a.gain = (int)(65536.0 * percent / 100.0 * percent / 100.0); }
 
 void audio_write(const int16_t *stereo, size_t frames) {

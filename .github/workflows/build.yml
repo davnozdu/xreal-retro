@@ -36,6 +36,8 @@ jobs:
       - name: Core build logs
         if: failure()
         run: tail -n 25 build/log/*.log
+      - name: Every core with a made-up cartridge
+        run: build/test_cores dist/cores
       - name: Games of four consoles, headless
         run: |
           tests/get-roms.sh build/roms

@@ -14,6 +14,7 @@ struct pad { uint32_t buttons; int16_t lx, ly, rx, ry, l2, r2; uint8_t hat, righ
  * right_ok: a Dendy-like pad on the phone's screen, whose right button (B here) confirms in menus. Returns the player or -1.
  * *repeats: the sender repeats its state while a button is held (packets with a player byte). */
 int pad_parse(const uint8_t *p, size_t n, struct pad *out, int *repeats);
+void pad_add(struct pad *to, const struct pad *p);   /* two devices of one player */
 /* Bits by RETRO_DEVICE_ID_JOYPAD_*; the left stick doubles as the D-pad. */
 uint16_t pad_retro(const struct pad *p, int stick_is_dpad);
 

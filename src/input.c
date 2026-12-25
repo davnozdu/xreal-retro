@@ -19,20 +19,24 @@
 #define PORT_PAD_OLD 27195      /* its Boosteroid screen */
 #define PORT_RC 8770            /* xreal_rc_glass: D-pad of the Bluetooth remote */
 #define ACTIVE_FLAG "/tmp/xreal_kbd.active"
+#define REDIAL_US 20000000
 #define SILENCE_US 400000       /* a repeating sender that stops has let go of everything */
 
 enum { KEY_MINUS_ = 108, KEY_PLUS_ = 103, KEY_OK_ = 373, KEY_ALT_ = 431 };
 enum { RC_RIGHT = 0xff03, RC_LEFT, RC_UP, RC_DOWN };
+
+enum { FROM_APP, FROM_OLD_APP, FROM_JS, SOURCES };
 
 struct key_event { struct timeval time; uint16_t type, code; int32_t value; };
 struct js_event_ { uint32_t time; int16_t value; uint8_t type, number; };
 
 static struct {
     int phone[2], js, keys, rc, seen;
-    int64_t hello;
-    struct pad pad[MAX_PADS];
-    int repeats[MAX_PADS];
-    int64_t heard[MAX_PADS];
+    int64_t hello, dialed[2], answered[2];
+    struct pad from[SOURCES][MAX_PADS]; /* as each source says */
+    struct pad pad[MAX_PADS];           /* all of them together */
+    int repeats[2][MAX_PADS];
+    int64_t heard[2][MAX_PADS];
     enum nav queue[32];
     int qr, qn;
     uint32_t held;                      /* menu bits held on any pad */
@@ -75,6 +79,17 @@ uint16_t pad_retro(const struct pad *p, int stick_is_dpad) {
     return r;
 }
 
+static int16_t further(int16_t a, int16_t b) { return abs(b) > abs(a) ? b : a; }
+
+void pad_add(struct pad *to, const struct pad *p) {
+    to->buttons |= p->buttons;
+    to->hat |= p->hat;
+    to->lx = further(to->lx, p->lx); to->ly = further(to->ly, p->ly);
+    to->rx = further(to->rx, p->rx); to->ry = further(to->ry, p->ry);
+    to->l2 = further(to->l2, p->l2); to->r2 = further(to->r2, p->r2);
+    if (p->buttons) to->right_ok = p->right_ok;
+}
+
 static void push(enum nav n) {
     if (in.qn < 32) in.queue[(in.qr + in.qn++) % 32] = n;
 }
@@ -110,9 +125,11 @@ static void poll_phone(int64_t now) {
     int say = now - in.hello > 1000000;
     if (say) in.hello = now;
     for (int i = 0; i < 2; i++) {
-        /* The tunnel may come up, or the phone may change, after we started: dial again while quiet. */
-        if (say && (in.phone[i] < 0 || now - in.heard[0] > 5000000)) {
+        /* The tunnel may come up, or the phone may change, after we started: dial again while quiet.
+         * Not often: every new socket takes one of the tunnel's 128 places for a while. */
+        if (say && (!in.dialed[i] || (now - in.dialed[i] > REDIAL_US && now - in.answered[i] > REDIAL_US))) {
             if (in.phone[i] >= 0) close(in.phone[i]);
+            in.dialed[i] = now;
             in.phone[i] = dial(ports[i]);
         }
         if (in.phone[i] < 0) continue;
@@ -122,20 +139,20 @@ static void poll_phone(int64_t now) {
             struct pad s;
             int repeats, k = pad_parse(p, (size_t)n, &s, &repeats);
             if (k < 0) continue;
-            in.pad[k] = s;
-            in.repeats[k] = repeats;
-            in.heard[k] = now;
+            in.from[i][k] = s;
+            in.repeats[i][k] = repeats;
+            in.answered[i] = in.heard[i][k] = now;
             in.seen |= 1 << k;
         }
     }
-    for (int k = 0; k < MAX_PADS; k++)
-        if (in.repeats[k] && now - in.heard[k] > SILENCE_US) memset(&in.pad[k], 0, sizeof(in.pad[k]));
+    for (int i = 0; i < 2; i++) for (int k = 0; k < MAX_PADS; k++)
+        if (in.repeats[i][k] && now - in.heard[i][k] > SILENCE_US) memset(&in.from[i][k], 0, sizeof(in.from[i][k]));
 }
 
 static void poll_js(void) {
     struct js_event_ e;
     static const uint8_t map[] = {XP_A, XP_B, XP_X, XP_Y, XP_L1, XP_R1, XP_SELECT, XP_START, XP_GUIDE, XP_L3, XP_R3};
-    struct pad *p = &in.pad[0];
+    struct pad *p = &in.from[FROM_JS][0];
     while (in.js >= 0 && read(in.js, &e, sizeof(e)) == (ssize_t)sizeof(e)) {
         in.seen |= 1;
         if ((e.type & 0x7f) == 1 && e.number < sizeof(map)) {
@@ -237,6 +254,8 @@ void input_poll(void) {
     int64_t now = now_us();
     poll_phone(now);
     poll_js();
+    memset(in.pad, 0, sizeof(in.pad));
+    for (int i = 0; i < SOURCES; i++) for (int k = 0; k < MAX_PADS; k++) pad_add(&in.pad[k], &in.from[i][k]);
     poll_keys(now);
     poll_menu(now);
 }

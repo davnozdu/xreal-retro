@@ -24,21 +24,25 @@ work = tempfile.mkdtemp(prefix="xr")
 roms = work + "/roms"
 os.makedirs(roms + "/nes")
 shutil.copy(rom, roms + "/nes/Test Game.nes")
-state = {"b": 0, "h": 0, "peer": None}
+state = {"b": 0, "h": 0, "peer": None, "quiet": True}
 udp = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
 udp.bind(("127.0.0.1", 27197))
+
+
+ports = set()
 
 
 def listen():
     while True:
         data, peer = udp.recvfrom(64)
         if data == b"XPADHELLO":
+            ports.add(peer)
             state["peer"] = peer
 
 
 def send():
     while True:
-        if state["peer"]:
+        if state["peer"] and not state["quiet"]:
             udp.sendto(b"XPAD" + struct.pack("<I6hBB", state["b"], 0, 0, 0, 0, 0, 0, state["h"], 0), state["peer"])
         time.sleep(0.02)
 
@@ -95,6 +99,11 @@ def check(what, ok):
 
 p = start()
 try:
+    udp.settimeout(None)
+    time.sleep(8)               # a quiet phone: every new socket would take a place in the USB tunnel
+    check(f"does not open a socket after a socket ({len(ports)})", len(ports) == 1)
+    state["quiet"] = False
+    time.sleep(1.5)
     check("the list of games is shown and the pad has been found", state["peer"] and any(luma()))
     shot("1-list")
     tap(A)                      # into nes/
@@ -123,7 +132,7 @@ try:
     check("ends cleanly", p.wait(5) == 0)
     conf = open(work + "/data/retro.conf").read()
     check("settings are saved", "view_fceumm=8 " in conf and "Test Game.nes" in conf)
-    check("progress is saved", os.path.getsize(roms + "/.saves/fceumm/Test Game.auto") > 1000)
+    check("progress is saved", os.path.getsize(roms + "/.saves/fceumm/Test Game.nes.auto") > 1000)
     p = start()
     tap(A, wait=1.5)            # first row: continue
     now = box()

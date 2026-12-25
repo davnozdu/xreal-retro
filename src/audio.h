@@ -10,6 +10,7 @@ void audio_write(const int16_t *stereo, size_t frames);
 void audio_flush(void);              /* once per emulated frame */
 void audio_pause(void);              /* lets the glasses' other sound through */
 void audio_close(void);
+void audio_rate(double rate);           /* the core changed it in mid-game */
 void audio_volume(int percent);
 
 /* Resampler alone, for tests: returns the number of output frames. step = in / out rate. */

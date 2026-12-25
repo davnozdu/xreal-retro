@@ -22,6 +22,7 @@ static struct {
     int nopts;
     void *rom;                       /* cores may keep the pointer they were given */
     uint64_t sram_sum;
+    int sram_unsaved;
     void (*init)(void), (*deinit)(void), (*run)(void), (*reset)(void), (*unload)(void);
     bool (*load)(const struct retro_game_info *);
     size_t (*state_size)(void);
@@ -267,10 +268,20 @@ void core_unload(void) {
     memset(&c, 0, sizeof(c));
 }
 
+int core_state_copy(void **data, size_t *size) {
+    *size = c.state_size();
+    *data = *size ? calloc(1, *size) : NULL;
+    if (*data && c.state_save(*data, *size)) return 0;
+    free(*data);
+    *data = NULL;
+    return -1;
+}
+
 int core_state_save(const char *path) {
-    size_t n = c.state_size();
-    void *b = n ? calloc(1, n) : NULL;
-    int rc = b && c.state_save(b, n) ? file_write(path, b, n) : -1;
+    void *b;
+    size_t n;
+    if (core_state_copy(&b, &n)) return -1;
+    int rc = file_write(path, b, n);
     free(b);
     return rc;
 }
@@ -294,13 +305,17 @@ int core_sram_load(const char *path) {
     return b ? 0 : -1;
 }
 
-int core_sram_save(const char *path) {
-    size_t n = c.mem_size(RETRO_MEMORY_SAVE_RAM);
-    void *m = c.mem(RETRO_MEMORY_SAVE_RAM);
-    if (!m || !n) return 0;
-    uint64_t sum = line_sum(m, n);
-    if (sum == c.sram_sum) return 0;
-    if (file_write(path, m, n)) return -1;
+int core_sram_copy(void **data, size_t *size) {
+    const void *m = c.mem(RETRO_MEMORY_SAVE_RAM);
+    *size = c.mem_size(RETRO_MEMORY_SAVE_RAM);
+    if (!m || !*size) return 0;
+    uint64_t sum = line_sum(m, *size);
+    if (sum == c.sram_sum && !c.sram_unsaved) return 0;
+    if (!(*data = malloc(*size))) return 0;
+    memcpy(*data, m, *size);
     c.sram_sum = sum;
+    c.sram_unsaved = 0;
     return 1;
 }
+
+void core_sram_unsaved(void) { c.sram_unsaved = 1; }

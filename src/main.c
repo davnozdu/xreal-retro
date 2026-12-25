@@ -18,6 +18,7 @@
 #include "cpu.h"
 #include "input.h"
 #include "roms.h"
+#include "save.h"
 #include "ui.h"
 #include "util.h"
 #include "video.h"
@@ -147,11 +148,12 @@ static void draw_rows(const char *title, const char *hint, struct row *(*get)(in
 
 static struct {
     const struct console *console;
-    char title[256], sram[PATH_LEN * 2], state[PATH_LEN * 2], resume[PATH_LEN * 2];
+    char title[256], state[PATH_LEN * 2];
     char message[64];
     int64_t message_until;
     double fps, busy;
     int frames, lines;
+    uint16_t stale[MAX_PADS];           /* buttons held since a menu: not for the game until released */
     uint16_t press;                     /* --press */
 } game;
 
@@ -177,7 +179,7 @@ static int16_t on_input(unsigned port, unsigned device, unsigned index, unsigned
     if (port >= MAX_PADS) return 0;
     const struct pad *p = input_pad((int)port);
     if (device == RETRO_DEVICE_JOYPAD) {
-        uint16_t bits = pad_retro(p, 1) | (port == 0 ? game.press : 0);
+        uint16_t bits = (pad_retro(p, 1) & ~game.stale[port]) | (port == 0 ? game.press : 0);
         return (int16_t)(id == RETRO_DEVICE_ID_JOYPAD_MASK ? bits : id < 16 ? bits >> id & 1 : 0);
     }
     if (device == RETRO_DEVICE_ANALOG && index < 2)
@@ -315,10 +317,8 @@ static int pause_menu(void) {
     return leave;
 }
 
-static void keep_progress(void) {
-    core_sram_save(game.sram);
-    if (!headless) core_state_save(game.resume);
-}
+static void keep_progress(void) { if (!headless) save_all(); }
+static void only_new_presses(void) { memset(game.stale, 0xff, sizeof(game.stale)); }
 
 static void sleep_until(int64_t t) {
 #ifdef __linux__
@@ -331,8 +331,10 @@ static void sleep_until(int64_t t) {
 }
 
 static void play(int frames) {
-    int64_t due = now_us(), second = due, saved = due;
+    int64_t due = now_us(), second = due;
     int skipped = 0, shown = 0;
+    double rate = core_rate();
+    only_new_presses();
     if (!headless) cpu_game(1);
     while (!quit && !core_quit_asked() && (!frames || game.frames < frames)) {
         input_poll();
@@ -346,13 +348,16 @@ static void play(int frames) {
             while (!menu && !input_worn() && !quit) nap(200);
             if (menu && pause_menu()) break;
             cpu_game(1);
+            only_new_presses();
             due = second = now_us();
             shown = game.frames = 0;
         }
+        for (int k = 0; k < MAX_PADS; k++) game.stale[k] &= pad_retro(input_pad(k), 1);
         int64_t start = now_us();
         int late = !headless && start - due > 4000 && skipped < 3;     /* behind: draw this one not */
         skipped = late ? skipped + 1 : 0;
         core_run(!late);
+        if (core_rate() != rate) audio_rate(rate = core_rate());
         audio_flush();
         game.frames++;
         shown += !late;
@@ -365,7 +370,7 @@ static void play(int frames) {
         if (end - due > 200000) due = end;                             /* a hiccup is not caught up */
         else if (due > end) sleep_until(due);
         if (end - second >= 1000000) { game.fps = shown * 1e6 / (double)(end - second); second = end; shown = 0; }
-        if (end - saved >= 5000000) { core_sram_save(game.sram); saved = end; }   /* a pulled cable is a power cut */
+        save_tick();                                                   /* a pulled cable is a power cut */
     }
     cpu_game(0);
     audio_pause();
@@ -375,7 +380,7 @@ static void play(int frames) {
 
 static int run_game(const char *path, int frames) {
     const struct console *con = rom_console(path);
-    char so[PATH_LEN + 64], save[PATH_LEN + 64], bios[PATH_LEN + 16], opt[PATH_LEN + 64], stem[256];
+    char so[PATH_LEN + 64], save[PATH_LEN + 64], sram[PATH_LEN * 2], place[PATH_LEN * 2], bios[PATH_LEN + 16], opt[PATH_LEN + 64], stem[256];
     struct rom rom = {0};
     if (!con) { notice("Не получилось", "Не удалось понять, для какой приставки этот файл.\nПоложите его в папку с её именем: sega, nes, ps1..."); return -1; }
     memset(&game, 0, offsetof(__typeof__(game), press));
@@ -388,9 +393,10 @@ static int run_game(const char *path, int frames) {
     snprintf(bios, sizeof(bios), "%s/bios", dir_roms);
     snprintf(opt, sizeof(opt), "%s/%s.opt", dir_data, con->core);
     if (!headless) { make_dirs(save); make_dirs(bios); }
-    snprintf(game.sram, sizeof(game.sram), "%s/%s.srm", save, stem);
-    snprintf(game.state, sizeof(game.state), "%s/%s.state", save, stem);
-    snprintf(game.resume, sizeof(game.resume), "%s/%s.auto", save, stem);
+    const char *file = strrchr(path, '/') ? strrchr(path, '/') + 1 : path;   /* Sonic.md is not Sonic.sms */
+    snprintf(sram, sizeof(sram), "%s/%s.srm", save, file);
+    snprintf(place, sizeof(place), "%s/%s.auto", save, file);
+    snprintf(game.state, sizeof(game.state), "%s/%s.state", save, file);
     if (!headless) { header(game.title, ""); ui_text(24, 60, "Загрузка...", TEXT, 40); ui_show(); }
 
     static const struct core_hooks hooks = {on_video, audio_write, on_input, say};
@@ -418,8 +424,9 @@ static int run_game(const char *path, int frames) {
     }
     snprintf(conf.last, sizeof(conf.last), "%s", path);
     conf_save();
-    core_sram_load(game.sram);
-    if (!headless && core_state_load(game.resume) == 0) say("Продолжаем");
+    core_sram_load(sram);
+    save_open(sram, place);
+    if (!headless && core_state_load(place) == 0) say("Продолжаем");
     audio_open(headless ? "" : AUDIO_SOCK, core_rate());
     audio_volume(conf.volume);
     video_view(view);
@@ -471,7 +478,7 @@ static void browse(void) {
             if (input_pads_seen() != seen) { seen = input_pads_seen(); redraw = 1; }
             if (redraw) {
                 const char *hint = seen ? "OK - играть   в игре: Select+Start или кнопка очков - меню"
-                                        : "Геймпад: откройте на телефоне XREAL Stream - Игры";
+                                        : "Геймпад: на телефоне XREAL Stream - Геймпад для игр";
                 if (count) draw_rows(root ? "Ретро-игры" : strrchr(dir, '/') + 1, hint, list_row, count, at);
                 else {
                     header(root ? "Ретро-игры" : strrchr(dir, '/') + 1, hint);

@@ -30,9 +30,12 @@ float core_aspect(void);
 int core_quit_asked(void);
 
 int core_state_save(const char *path);
+int core_state_copy(void **data, size_t *size);     /* 0 = *data is the caller's to free */
 int core_state_load(const char *path);
 int core_sram_load(const char *path);
-int core_sram_save(const char *path);               /* writes only when it changed; 1 = written */
+/* The cartridge's memory if it changed since the last load or copy: 1 = *data is the caller's to free. */
+int core_sram_copy(void **data, size_t *size);
+void core_sram_unsaved(void);                       /* the copy was not written after all: offer it again */
 
 int core_opts(struct core_opt **list);
 void core_opt_step(struct core_opt *o, int dir);    /* next value, saved to opt_file */

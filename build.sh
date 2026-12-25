@@ -5,7 +5,7 @@ set -eu
 cd "$(dirname "$0")"
 mkdir -p build dist
 flags="-std=gnu11 -O2 -Wall -Wextra -Werror -Wno-unused-function -D_GNU_SOURCE"
-src="src/main.c src/core.c src/video.c src/scale.c src/audio.c src/input.c src/roms.c src/ui.c src/cpu.c src/util.c"
+src="src/main.c src/core.c src/video.c src/scale.c src/audio.c src/input.c src/roms.c src/ui.c src/cpu.c src/util.c src/save.c"
 mz="-DMINIZ_NO_ZLIB_APIS -DMINIZ_NO_ARCHIVE_WRITING_APIS -DMINIZ_NO_TIME"
 if [ "${1:-}" = host ]; then
     # shellcheck disable=SC2086

@@ -60,6 +60,11 @@ int main(void) {
     p = (struct pad){.lx = -30000};
     assert(pad_retro(&p, 1) == 1 << RETRO_DEVICE_ID_JOYPAD_LEFT && pad_retro(&p, 0) == 0);
 
+    /* a second device of the same player adds to the first */
+    struct pad one = {.buttons = 1, .hat = 1, .lx = 90}, two = {.buttons = 4, .hat = 2, .lx = -20000, .right_ok = 1}, sum = {0};
+    pad_add(&sum, &one); pad_add(&sum, &two); pad_add(&sum, &(struct pad){0});
+    assert(sum.buttons == 5 && sum.hat == 3 && sum.lx == -20000 && sum.right_ok);
+
     /* a tone in uneven pieces, 44100 -> 48000: right length, right pitch, no jumps */
     struct resampler r = {0};
     static int16_t in[44100 * 2]; static int32_t out[50000 * 2];

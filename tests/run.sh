@@ -10,3 +10,8 @@ ${CC:-cc} $f tests/test_scale.c src/scale.c -lm -o build/test_scale
 ${CC:-cc} $f -DMINIZ_NO_ZLIB_APIS -DMINIZ_NO_TIME tests/test_units.c src/roms.c src/input.c src/audio.c src/util.c third_party/miniz.c -lm -lpthread -o build/test_units
 build/test_scale
 build/test_units
+${CC:-cc} -shared -fPIC -O1 tests/fake_core.c -o build/fake_core.so
+# shellcheck disable=SC2086
+${CC:-cc} $f tests/test_save.c src/save.c src/core.c src/scale.c src/util.c -ldl -lm -lpthread -o build/test_save
+build/test_save "$PWD/build/fake_core.so"
+${CC:-cc} -std=gnu11 -O1 -g -D_GNU_SOURCE -Wall -Wextra tests/test_cores.c src/core.c src/scale.c src/util.c -ldl -lm -lpthread -o build/test_cores
