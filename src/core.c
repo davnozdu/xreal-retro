@@ -19,7 +19,7 @@ static struct {
     enum pix_fmt fmt;
     int show, loaded, inited, quit, opts_changed;
     struct core_opt opts[CORE_MAX_OPTS];
-    int nopts;
+    int nopts, logged;
     void *rom;                       /* cores may keep the pointer they were given */
     uint64_t sram_sum;
     int sram_unsaved;
@@ -47,6 +47,8 @@ static const char *const preset[][2] = {
 
 static void core_log(enum retro_log_level level, const char *fmt, ...) {
     if (level < RETRO_LOG_WARN && !getenv("XR_VERBOSE")) return;
+    if (c.logged > 200) return;                /* some repeat themselves every instruction */
+    if (c.logged++ == 200) fmt = "(the core says more, not shown)\n";
     va_list ap;
     va_start(ap, fmt);
     vfprintf(stderr, fmt, ap);

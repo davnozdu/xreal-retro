@@ -28,7 +28,8 @@
 3. На телефоне откройте XREAL Stream 0.7 или новее → «Геймпад для игр в очках». Играть можно
    подключённым к телефону геймпадом (или двумя) либо кнопками на экране.
 
-BIOS для Mega-CD, Famicom Disk System и PC Engine CD кладётся в `roms/bios`.
+BIOS для Mega-CD, Famicom Disk System, PC Engine CD и Atari Lynx (`lynxboot.img`) кладётся в
+`roms/bios`. PlayStation работает и без BIOS, но с ним запускается больше игр.
 
 | | В списке и меню | В игре |
 |---|---|---|

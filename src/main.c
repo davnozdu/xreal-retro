@@ -399,6 +399,13 @@ static int run_game(const char *path, int frames) {
     snprintf(game.state, sizeof(game.state), "%s/%s.state", save, file);
     if (!headless) { header(game.title, ""); ui_text(24, 60, "Загрузка...", TEXT, 40); ui_show(); }
 
+    char boot[PATH_LEN + 40];
+    snprintf(boot, sizeof(boot), "%s/lynxboot.img", bios);
+    if (!strcmp(con->core, "handy") && access(boot, R_OK)) {
+        notice("Нужен BIOS", "Игры Atari Lynx не запускаются без файла BIOS.\nПоложите lynxboot.img в папку roms/bios.");
+        return -1;
+    }
+
     static const struct core_hooks hooks = {on_video, audio_write, on_input, say};
     if (core_load(so, bios, save, opt, &hooks)) { notice("Не получилось", "Ядро для этой приставки не установлено или не загрузилось."); return -1; }
     int zip = !strcasecmp(ext_of(path), "zip"), ok = 0;

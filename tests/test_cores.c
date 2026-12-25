@@ -41,7 +41,14 @@ static void a78(void) { n = 128 + 0x4000; at(1, "ATARI7800", 9); rom[0] = 1; rom
 static void lnx(void) { n = 64 + 0x20000; at(0, "LYNX\0\2\0\0\1\0", 10); }
 static void psx(void) {
     n = 0x1000; at(0, "PS-X EXE", 8); at(0x10, "\0\0\1\x80", 4); at(0x18, "\0\0\1\x80", 4); at(0x1c, "\0\x08\0\0", 4); at(0x30, "\xf0\xff\x1f\x80", 4);
-    at(0x800, "\xff\xff\0\x10\0\0\0\0", 8);      /* b . ; nop */
+    static const uint32_t code[] = {
+        0x3c081f80,                                         /* lui t0, 0x1f80 */
+        0x3c090800, 0x35290001, 0xad091814,                 /* 320x240 */
+        0x3c0906c6, 0x35290260, 0xad091814, 0x3c090704, 0x35290010, 0xad091814,
+        0x3c090300, 0xad091814,                             /* display on */
+        0x3c0902ff, 0xad091810, 0xad001810, 0x3c0900f0, 0x35290140, 0xad091810,   /* fill it, again and again */
+        0x1000fff9, 0};
+    memcpy(rom + 0x800, code, sizeof(code));
 }
 
 static const struct { const char *core, *ext; void (*make)(void); const char *bios; const char *preset[6][2]; } all[] = {
