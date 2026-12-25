@@ -8,7 +8,12 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include <fcntl.h>
+#include <sys/syscall.h>
+#include <unistd.h>
+
 #include "../third_party/libretro.h"
+#include "../third_party/miniz.h"
 
 static struct {
     void *lib;
@@ -190,6 +195,43 @@ static int16_t cb_input(unsigned port, unsigned dev, unsigned index, unsigned id
     return c.hooks.input(port, dev & RETRO_DEVICE_MASK, index, id);
 }
 
+/* The package keeps the cores packed (5 MB instead of 26): name.so.gz, as "gzip -n" writes it.
+ * Unpacked into memory, never onto the disk. */
+static void *open_packed(const char *so) {
+    char path[PATH_LEN + 80];
+    size_t n, size = 0;
+    snprintf(path, sizeof(path), "%s.gz", so);
+    uint8_t *z = file_read(path, &n, 32u << 20), *image = NULL;
+    static const uint8_t head[4] = {0x1f, 0x8b, 8, 0};
+    if (z && n > 18 && !memcmp(z, head, 4)) image = tinfl_decompress_mem_to_heap(z + 10, n - 18, &size, 0);
+    uint32_t want = z && n > 18 ? (uint32_t)z[n - 8] | (uint32_t)z[n - 7] << 8 | (uint32_t)z[n - 6] << 16 | (uint32_t)z[n - 5] << 24 : 0;
+    free(z);
+    if (image && (uint32_t)mz_crc32(MZ_CRC32_INIT, image, size) != want) { free(image); image = NULL; }
+    if (!image) return NULL;
+    void *lib = NULL;
+#ifdef __linux__
+    /* a new number each time: a library that stayed loaded must not be taken for this one by its name */
+    static int number = 100;
+    int fd = (int)syscall(SYS_memfd_create, "core", 1u /* MFD_CLOEXEC */), own = fd < 0 ? -1 : fcntl(fd, F_DUPFD_CLOEXEC, number);
+    if (fd >= 0) close(fd);
+    snprintf(path, sizeof(path), "/proc/self/fd/%d", own);
+#else
+    snprintf(path, sizeof(path), "/tmp/xreal-core-XXXXXX");
+    int own = mkstemp(path);
+#endif
+    size_t done = 0;
+    for (ssize_t w; own >= 0 && done < size && (w = write(own, image + done, size - done)) > 0;) done += (size_t)w;
+    free(image);
+    if (done == size) lib = dlopen(path, RTLD_NOW | RTLD_LOCAL);
+#ifdef __linux__
+    number = own + 1;
+#else
+    unlink(path);
+#endif
+    if (own >= 0) close(own);
+    return lib;
+}
+
 int core_load(const char *so, const char *system_dir, const char *save_dir, const char *opt_file,
               const struct core_hooks *hooks) {
     memset(&c, 0, sizeof(c));
@@ -199,7 +241,8 @@ int core_load(const char *so, const char *system_dir, const char *save_dir, cons
     snprintf(c.system_dir, sizeof(c.system_dir), "%s", system_dir);
     snprintf(c.save_dir, sizeof(c.save_dir), "%s", save_dir);
     snprintf(c.opt_file, sizeof(c.opt_file), "%s", opt_file);
-    if (!(c.lib = dlopen(so, RTLD_NOW | RTLD_LOCAL))) { fprintf(stderr, "core: %s\n", dlerror()); return -1; }
+    c.lib = access(so, R_OK) ? open_packed(so) : dlopen(so, RTLD_NOW | RTLD_LOCAL);
+    if (!c.lib) { const char *why = dlerror(); fprintf(stderr, "core: %s: %s\n", so, why ? why : "missing or damaged"); return -1; }
     int missing = 0;
 #define SYM(field, name) do { *(void **)&c.field = dlsym(c.lib, name); missing |= !c.field; } while (0)
     void (*set_env)(retro_environment_t), (*set_video)(retro_video_refresh_t), (*set_audio)(retro_audio_sample_t),

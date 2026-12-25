@@ -58,6 +58,9 @@ jobs:
         run: |
           case "$GITHUB_REF" in refs/tags/*) v=$GITHUB_REF_NAME ;; *) v=dev-$(git rev-parse --short HEAD) ;; esac
           sh xpkg/make.sh "$v" "$PWD/dist/xreal-retro.tar.gz"
+          mkdir build/pkg && tar xzf dist/xreal-retro.tar.gz -C build/pkg && du -sk build/pkg
+          build/test_cores build/pkg/opt/packages/retro/cores       # as they are on the glasses: packed
+          python3 tests/session.py build/pkg/opt/packages/retro/xreal-retro build/fake_panel.so build/pkg/opt/packages/retro/cores build/roms/240pee.nes
           cd dist && sha256sum xreal-retro.tar.gz > SHA256SUMS.txt && cat SHA256SUMS.txt && ls -l
       - uses: actions/upload-artifact@v4
         with:
