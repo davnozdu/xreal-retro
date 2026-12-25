@@ -154,6 +154,7 @@ static void poll_js(void) {
     static const uint8_t map[] = {XP_A, XP_B, XP_X, XP_Y, XP_L1, XP_R1, XP_SELECT, XP_START, XP_GUIDE, XP_L3, XP_R3};
     struct pad *p = &in.from[FROM_JS][0];
     while (in.js >= 0 && read(in.js, &e, sizeof(e)) == (ssize_t)sizeof(e)) {
+        if (e.type & 0x80) continue;            /* where things stood when it was opened, not a press */
         in.seen |= 1;
         if ((e.type & 0x7f) == 1 && e.number < sizeof(map)) {
             if (e.value) p->buttons |= 1u << map[e.number]; else p->buttons &= ~(1u << map[e.number]);
@@ -276,12 +277,30 @@ static void *wear_loop(void *arg) {
 }
 int input_worn(void) { return __atomic_load_n(&worn, __ATOMIC_RELAXED); }
 
+/* Linux makes a js0 of tablets and touch panels as well, and their axes rest at the end stop. */
+static int open_js(void) {
+    int fd = open("/dev/input/js0", O_RDONLY | O_NONBLOCK), pad = 0;
+#ifdef __linux__
+    uint16_t codes[0x200] = {0};
+    uint8_t count = 0;
+    if (fd >= 0 && ioctl(fd, 0x80016a12UL /* JSIOCGBUTTONS */, &count) >= 0
+        && ioctl(fd, 0x84006a34UL /* JSIOCGBTNMAP */, codes) >= 0)
+        for (int i = 0; i < count; i++) pad |= codes[i] == 0x130;       /* BTN_SOUTH: every gamepad has it */
+#endif
+    if (fd >= 0 && !pad) {
+        fprintf(stderr, "input: js0 is not a gamepad\n");
+        close(fd);
+        fd = -1;
+    }
+    return fd;
+}
+
 void input_open(void) {
     in.keys = open("/dev/input/event0", O_RDONLY | O_NONBLOCK);
 #ifdef __linux__
     if (in.keys >= 0) ioctl(in.keys, 0x40044590UL /* EVIOCGRAB */, 1);
 #endif
-    in.js = open("/dev/input/js0", O_RDONLY | O_NONBLOCK);
+    in.js = open_js();
     in.rc = socket(AF_INET, SOCK_DGRAM, 0);
     if (in.rc >= 0) {
         int one = 1;
