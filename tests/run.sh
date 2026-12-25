@@ -14,4 +14,4 @@ ${CC:-cc} -shared -fPIC -O1 tests/fake_core.c -o build/fake_core.so
 # shellcheck disable=SC2086
 ${CC:-cc} $f tests/test_save.c src/save.c src/core.c src/scale.c src/util.c -ldl -lm -lpthread -o build/test_save
 build/test_save "$PWD/build/fake_core.so"
-${CC:-cc} -std=gnu11 -O1 -g -D_GNU_SOURCE -Wall -Wextra tests/test_cores.c src/core.c src/scale.c src/util.c -ldl -lm -lpthread -o build/test_cores
+${CC:-cc} -std=gnu11 -O1 -g -D_GNU_SOURCE -Wall -Wextra -march=armv8-a+crc tests/test_cores.c src/core.c src/scale.c src/util.c -ldl -lm -lpthread -o build/test_cores
